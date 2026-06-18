@@ -326,6 +326,7 @@ export function CrmCommandCenter({
   const openTasks = tasks.filter((task) => task.state !== "Complete").length;
   const escalations = signals.filter((signal) => signal.status === "Escalated").length;
   const hasAccounts = accounts.length > 0;
+  const accountCountLabel = accounts.length === 1 ? "1 account" : `${accounts.length} accounts`;
 
   const channelMix = useMemo(() => {
     return ["Retail", "Food service"].map((name) => ({
@@ -493,7 +494,7 @@ export function CrmCommandCenter({
         </div>
 
         <section className="metric-grid" aria-label="Key metrics">
-          <Metric icon={<ShoppingBag size={20} />} label="Annualized book" value={currency(totalRevenue)} delta="+12.8%" />
+          <Metric icon={<ShoppingBag size={20} />} label="Annualized book" value={currency(totalRevenue)} delta={accountCountLabel} />
           <Metric icon={<Handshake size={20} />} label="Open pipeline" value={currency(pipelineValue)} delta={`${opportunities.length} pursuits`} />
           <Metric icon={<Activity size={20} />} label="Open work" value={String(openTasks)} delta="customer actions" />
           <Metric icon={<AlertTriangle size={20} />} label="Escalations" value={String(escalations)} delta="ops signals" />
