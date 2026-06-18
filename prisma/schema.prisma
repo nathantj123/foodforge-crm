@@ -1,0 +1,96 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Account {
+  id             String             @id @default(cuid())
+  name           String             @unique
+  segment        String
+  channel        String
+  tier           String
+  region         String
+  owner          String
+  annualValue    Float
+  margin         Float
+  riskScore      Int
+  status         String
+  certifications String
+  terms          String
+  nextReview     DateTime
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  contacts       Contact[]
+  opportunities  Opportunity[]
+  orders         Order[]
+  tasks          Task[]
+  signals        ProductionSignal[]
+}
+
+model Contact {
+  id        String   @id @default(cuid())
+  name      String
+  role      String
+  email     String
+  phone     String
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  accountId String
+  createdAt DateTime @default(now())
+}
+
+model Opportunity {
+  id             String   @id @default(cuid())
+  name           String
+  stage          String
+  priority       String
+  estimatedValue Float
+  confidence     Int
+  closeDate      DateTime
+  productLine    String
+  account        Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  accountId      String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Order {
+  id          String   @id @default(cuid())
+  poNumber    String
+  sku         String
+  productLine String
+  volume      Int
+  shipDate    DateTime
+  fulfillment String
+  revenue     Float
+  account     Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  accountId   String
+  createdAt   DateTime @default(now())
+}
+
+model Task {
+  id        String   @id @default(cuid())
+  title     String
+  priority  String
+  dueAt     DateTime
+  state     String
+  account   Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  accountId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ProductionSignal {
+  id          String   @id @default(cuid())
+  ingredient  String
+  category    String
+  status      String
+  impact      String
+  dueAt       DateTime
+  account     Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  accountId   String?
+  createdAt   DateTime @default(now())
+}

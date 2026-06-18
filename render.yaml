@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: foodforge-crm
+    runtime: node
+    plan: starter
+    buildCommand: corepack enable && pnpm install && pnpm build
+    startCommand: pnpm hosted:start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        value: file:/data/foodforge.db
+    disk:
+      name: foodforge-crm-data
+      mountPath: /data
+      sizeGB: 1
