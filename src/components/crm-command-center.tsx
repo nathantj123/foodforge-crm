@@ -325,6 +325,7 @@ export function CrmCommandCenter({
   );
   const openTasks = tasks.filter((task) => task.state !== "Complete").length;
   const escalations = signals.filter((signal) => signal.status === "Escalated").length;
+  const hasAccounts = accounts.length > 0;
 
   const channelMix = useMemo(() => {
     return ["Retail", "Food service"].map((name) => ({
@@ -408,6 +409,14 @@ export function CrmCommandCenter({
                 value={query}
               />
             </label>
+            <button
+              className="primary-button top-action-button"
+              onClick={() => setActiveTab("Accounts")}
+              type="button"
+            >
+              <Plus size={16} />
+              Add account
+            </button>
             <div className="segmented" aria-label="Channel filter">
               {["All", "Retail", "Food service"].map((item) => (
                 <button
@@ -490,7 +499,16 @@ export function CrmCommandCenter({
           <Metric icon={<AlertTriangle size={20} />} label="Escalations" value={String(escalations)} delta="ops signals" />
         </section>
 
-        {activeTab === "Command" && (
+        {activeTab === "Command" && !hasAccounts && (
+          <section className="command-grid">
+            <div className="section-block span-7">
+              <EmptyState />
+            </div>
+            <NewAccountForm className="span-5" />
+          </section>
+        )}
+
+        {activeTab === "Command" && hasAccounts && (
           <section className="command-grid">
             <div className="section-block span-8">
               <SectionTitle icon={<Layers3 size={19} />} title="Revenue By Stage" />
@@ -568,29 +586,33 @@ export function CrmCommandCenter({
 
         {activeTab === "Accounts" && (
           <section className="accounts-layout">
-            <div className="account-list">
-              <SectionTitle icon={<Filter size={19} />} title="Account Book" />
-              {filteredAccounts.length === 0 && (
-                <p className="empty-copy">No accounts match the current search and channel filter.</p>
-              )}
-              {filteredAccounts.map((account) => (
-                <button
-                  className={clsx("account-card", selectedAccount?.id === account.id && "selected")}
-                  key={account.id}
-                  onClick={() => setSelectedAccountId(account.id)}
-                  type="button"
-                >
-                  <span className="status-pill tone-neutral">{account.channel}</span>
-                  <strong>{account.name}</strong>
-                  <p>{account.segment} · {account.region}</p>
-                  <div>
-                    <span>{currency(account.annualValue)}</span>
-                    <span>{account.margin}% margin</span>
-                    <span>{account.riskScore} risk</span>
-                  </div>
-                </button>
-              ))}
-            </div>
+            {hasAccounts ? (
+              <div className="account-list">
+                <SectionTitle icon={<Filter size={19} />} title="Account Book" />
+                {filteredAccounts.length === 0 && (
+                  <p className="empty-copy">No accounts match the current search and channel filter.</p>
+                )}
+                {filteredAccounts.map((account) => (
+                  <button
+                    className={clsx("account-card", selectedAccount?.id === account.id && "selected")}
+                    key={account.id}
+                    onClick={() => setSelectedAccountId(account.id)}
+                    type="button"
+                  >
+                    <span className="status-pill tone-neutral">{account.channel}</span>
+                    <strong>{account.name}</strong>
+                    <p>{account.segment} · {account.region}</p>
+                    <div>
+                      <span>{currency(account.annualValue)}</span>
+                      <span>{account.margin}% margin</span>
+                      <span>{account.riskScore} risk</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <NewAccountForm />
+            )}
 
             <div className="account-detail">
               {selectedAccount ? (
@@ -643,7 +665,7 @@ export function CrmCommandCenter({
               )}
             </div>
 
-            <NewAccountForm />
+            {hasAccounts && <NewAccountForm />}
           </section>
         )}
 
@@ -691,7 +713,14 @@ export function CrmCommandCenter({
                 </div>
               );
             })}
-            <NewOpportunityForm accounts={accounts} />
+            {hasAccounts ? (
+              <NewOpportunityForm accounts={accounts} />
+            ) : (
+              <div className="create-panel pipeline-create">
+                <SectionTitle icon={<Plus size={19} />} title="New Pursuit" />
+                <p className="empty-copy">Add an account before adding pursuits.</p>
+              </div>
+            )}
           </section>
         )}
 
@@ -814,23 +843,23 @@ function Select({
   );
 }
 
-function NewAccountForm() {
+function NewAccountForm({ className }: { className?: string }) {
   return (
-    <form action={createAccount} className="create-panel">
+    <form action={createAccount} className={clsx("create-panel", className)}>
       <SectionTitle icon={<Plus size={19} />} title="New Account" />
       <Field label="Name" name="name" />
       <Select label="Channel" name="channel" options={["Retail", "Food service"]} />
-      <Field label="Segment" name="segment" />
+      <Field label="Segment" name="segment" required={false} />
       <Select label="Tier" name="tier" options={["Strategic", "Enterprise", "Growth"]} />
-      <Field label="Region" name="region" />
-      <Field label="Owner" name="owner" />
-      <Field label="Annual value" name="annualValue" type="number" />
-      <Field label="Margin" name="margin" type="number" />
-      <Field label="Risk score" name="riskScore" type="number" />
-      <Field label="Status" name="status" />
-      <Field label="Certifications" name="certifications" />
-      <Field label="Terms" name="terms" />
-      <Field label="Next review" name="nextReview" type="date" />
+      <Field label="Region" name="region" required={false} />
+      <Field label="Owner" name="owner" required={false} />
+      <Field label="Annual value" name="annualValue" required={false} type="number" />
+      <Field label="Margin" name="margin" required={false} type="number" />
+      <Field label="Risk score" name="riskScore" required={false} type="number" />
+      <Field label="Status" name="status" required={false} />
+      <Field label="Certifications" name="certifications" required={false} />
+      <Field label="Terms" name="terms" required={false} />
+      <Field label="Next review" name="nextReview" required={false} type="date" />
       <button className="primary-button" type="submit">
         <Plus size={16} />
         Add account
@@ -846,9 +875,9 @@ function NewContactForm({ account }: { account: Account }) {
       <SectionTitle icon={<Plus size={19} />} title="Add Contact" />
       <div className="inline-fields">
         <Field label="Name" name="name" />
-        <Field label="Role" name="role" />
-        <Field label="Email" name="email" type="email" />
-        <Field label="Phone" name="phone" type="tel" />
+        <Field label="Role" name="role" required={false} />
+        <Field label="Email" name="email" required={false} type="email" />
+        <Field label="Phone" name="phone" required={false} type="tel" />
       </div>
       <button className="primary-button" type="submit">
         <Plus size={16} />

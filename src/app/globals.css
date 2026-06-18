@@ -709,6 +709,10 @@ h1 {
   background: #111713;
 }
 
+.top-action-button {
+  white-space: nowrap;
+}
+
 .pipeline-board {
   align-items: start;
   display: grid;

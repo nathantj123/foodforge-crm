@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "hosted:start": "prisma db push && node prisma/seed-if-empty.mjs && next start -H 0.0.0.0",
+    "hosted:start": "prisma db push && node prisma/remove-demo-data.mjs && next start -H 0.0.0.0",
     "start": "next start",
     "lint": "eslint .",
     "db:push": "prisma db push",

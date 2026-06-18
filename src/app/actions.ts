@@ -11,27 +11,51 @@ function required(formData: FormData, key: string) {
   return value;
 }
 
+function optional(formData: FormData, key: string, fallback = "") {
+  const value = String(formData.get(key) ?? "").trim();
+  return value || fallback;
+}
+
 function numeric(formData: FormData, key: string, fallback = 0) {
+  const rawValue = String(formData.get(key) ?? "").trim();
+  if (!rawValue) {
+    return fallback;
+  }
+
   const value = Number(formData.get(key));
   return Number.isFinite(value) ? value : fallback;
+}
+
+function dateValue(formData: FormData, key: string, fallbackDays = 30) {
+  const value = String(formData.get(key) ?? "").trim();
+  if (value) {
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed;
+    }
+  }
+
+  const fallback = new Date();
+  fallback.setDate(fallback.getDate() + fallbackDays);
+  return fallback;
 }
 
 export async function createAccount(formData: FormData) {
   await prisma.account.create({
     data: {
       name: required(formData, "name"),
-      segment: required(formData, "segment"),
-      channel: required(formData, "channel"),
-      tier: required(formData, "tier"),
-      region: required(formData, "region"),
-      owner: required(formData, "owner"),
+      segment: optional(formData, "segment", "General"),
+      channel: optional(formData, "channel", "Retail"),
+      tier: optional(formData, "tier", "Growth"),
+      region: optional(formData, "region", "Unassigned"),
+      owner: optional(formData, "owner", "Unassigned"),
       annualValue: numeric(formData, "annualValue"),
-      margin: numeric(formData, "margin", 20),
-      riskScore: numeric(formData, "riskScore", 15),
-      status: required(formData, "status"),
-      certifications: required(formData, "certifications"),
-      terms: required(formData, "terms"),
-      nextReview: new Date(required(formData, "nextReview")),
+      margin: numeric(formData, "margin"),
+      riskScore: numeric(formData, "riskScore"),
+      status: optional(formData, "status", "Active"),
+      certifications: optional(formData, "certifications", "Not specified"),
+      terms: optional(formData, "terms", "Not specified"),
+      nextReview: dateValue(formData, "nextReview"),
     },
   });
 
@@ -42,9 +66,9 @@ export async function createContact(formData: FormData) {
   await prisma.contact.create({
     data: {
       name: required(formData, "name"),
-      role: required(formData, "role"),
-      email: required(formData, "email"),
-      phone: required(formData, "phone"),
+      role: optional(formData, "role"),
+      email: optional(formData, "email"),
+      phone: optional(formData, "phone"),
       accountId: required(formData, "accountId"),
     },
   });
