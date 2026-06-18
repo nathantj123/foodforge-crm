@@ -3,8 +3,8 @@ services:
     name: foodforge-crm
     runtime: node
     plan: free
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
-    startCommand: pnpm hosted:start
+    buildCommand: npx --yes pnpm@11.8.0 install --frozen-lockfile && npx --yes pnpm@11.8.0 build
+    startCommand: npm run hosted:start
     healthCheckPath: /
     envVars:
       - key: NODE_ENV
