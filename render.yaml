@@ -2,7 +2,7 @@ services:
   - type: web
     name: foodforge-crm
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
     startCommand: pnpm hosted:start
     healthCheckPath: /
@@ -10,8 +10,12 @@ services:
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
-        value: file:/data/foodforge.db
-    disk:
-      name: foodforge-crm-data
-      mountPath: /data
-      sizeGB: 1
+        fromDatabase:
+          name: foodforge-crm-db
+          property: connectionString
+
+databases:
+  - name: foodforge-crm-db
+    databaseName: foodforge_crm
+    user: foodforge_crm
+    plan: free
