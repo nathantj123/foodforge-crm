@@ -38,6 +38,20 @@ export async function createAccount(formData: FormData) {
   revalidatePath("/");
 }
 
+export async function createContact(formData: FormData) {
+  await prisma.contact.create({
+    data: {
+      name: required(formData, "name"),
+      role: required(formData, "role"),
+      email: required(formData, "email"),
+      phone: required(formData, "phone"),
+      accountId: required(formData, "accountId"),
+    },
+  });
+
+  revalidatePath("/");
+}
+
 export async function createOpportunity(formData: FormData) {
   await prisma.opportunity.create({
     data: {

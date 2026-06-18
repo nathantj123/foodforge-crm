@@ -37,6 +37,7 @@ import clsx from "clsx";
 import {
   completeTask,
   createAccount,
+  createContact,
   createOpportunity,
   createTask,
   moveOpportunity,
@@ -191,16 +192,126 @@ export function CrmCommandCenter({
   const selectedAccount =
     accounts.find((account) => account.id === selectedAccountId) ?? accounts[0];
 
+  const normalizedQuery = query.trim().toLowerCase();
+
   const filteredAccounts = useMemo(() => {
     return accounts.filter((account) => {
-      const matchesQuery = [account.name, account.segment, account.region, account.owner]
+      const matchesQuery = [
+        account.name,
+        account.segment,
+        account.region,
+        account.owner,
+        account.certifications,
+        account.status,
+        ...account.contacts.flatMap((contact) => [
+          contact.name,
+          contact.role,
+          contact.email,
+          contact.phone,
+        ]),
+      ]
         .join(" ")
         .toLowerCase()
-        .includes(query.toLowerCase());
+        .includes(normalizedQuery);
       const matchesChannel = channel === "All" || account.channel === channel;
       return matchesQuery && matchesChannel;
     });
-  }, [accounts, channel, query]);
+  }, [accounts, channel, normalizedQuery]);
+
+  const searchResults = useMemo(() => {
+    if (!normalizedQuery) return [];
+
+    const accountResults = accounts
+      .filter((account) =>
+        [account.name, account.segment, account.region, account.owner, account.status]
+          .join(" ")
+          .toLowerCase()
+          .includes(normalizedQuery),
+      )
+      .map((account) => ({
+        id: `account-${account.id}`,
+        type: "Account",
+        title: account.name,
+        detail: `${account.segment} · ${account.region} · ${account.owner}`,
+        accountId: account.id,
+      }));
+
+    const contactResults = accounts.flatMap((account) =>
+      account.contacts
+        .filter((contact) =>
+          [contact.name, contact.role, contact.email, contact.phone, account.name]
+            .join(" ")
+            .toLowerCase()
+            .includes(normalizedQuery),
+        )
+        .map((contact) => ({
+          id: `contact-${contact.id}`,
+          type: "Contact",
+          title: contact.name,
+          detail: `${contact.role} · ${account.name} · ${contact.email}`,
+          accountId: account.id,
+        })),
+    );
+
+    const opportunityResults = opportunities
+      .filter((opportunity) =>
+        [
+          opportunity.name,
+          opportunity.stage,
+          opportunity.priority,
+          opportunity.productLine,
+          opportunity.account?.name,
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(normalizedQuery),
+      )
+      .map((opportunity) => ({
+        id: `opportunity-${opportunity.id}`,
+        type: "Pursuit",
+        title: opportunity.name,
+        detail: `${opportunity.account?.name ?? "No account"} · ${opportunity.stage} · ${currency(opportunity.estimatedValue)}`,
+        accountId: opportunity.accountId,
+      }));
+
+    const orderResults = orders
+      .filter((order) =>
+        [order.poNumber, order.sku, order.productLine, order.fulfillment, order.account?.name]
+          .join(" ")
+          .toLowerCase()
+          .includes(normalizedQuery),
+      )
+      .map((order) => ({
+        id: `order-${order.id}`,
+        type: "Order",
+        title: order.poNumber,
+        detail: `${order.account?.name ?? "No account"} · ${order.productLine} · ${date(order.shipDate)}`,
+        accountId: order.accountId,
+      }));
+
+    const taskResults = tasks
+      .filter((task) =>
+        [task.title, task.priority, task.state, task.account?.name]
+          .join(" ")
+          .toLowerCase()
+          .includes(normalizedQuery),
+      )
+      .map((task) => ({
+        id: `task-${task.id}`,
+        type: "Task",
+        title: task.title,
+        detail: `${task.account?.name ?? "Unassigned"} · ${task.priority} · ${date(task.dueAt)}`,
+        accountId: task.accountId,
+      }));
+
+    return [
+      ...accountResults,
+      ...contactResults,
+      ...opportunityResults,
+      ...orderResults,
+      ...taskResults,
+    ].slice(0, 12);
+  }, [accounts, normalizedQuery, opportunities, orders, tasks]);
 
   const totalRevenue = accounts.reduce((sum, account) => sum + account.annualValue, 0);
   const pipelineValue = opportunities.reduce(
@@ -293,7 +404,7 @@ export function CrmCommandCenter({
               <Search size={17} />
               <input
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search accounts, owners, regions"
+                placeholder="Search accounts, contacts, orders, tasks"
                 value={query}
               />
             </label>
@@ -311,6 +422,35 @@ export function CrmCommandCenter({
             </div>
           </div>
         </header>
+
+        {normalizedQuery && (
+          <section className="search-results" aria-label="Search results">
+            <SectionTitle icon={<Search size={19} />} title={`Search results for “${query}”`} />
+            {searchResults.length > 0 ? (
+              <div className="result-list">
+                {searchResults.map((result) => (
+                  <button
+                    className="result-row"
+                    key={result.id}
+                    onClick={() => {
+                      if (result.accountId) {
+                        setSelectedAccountId(result.accountId);
+                      }
+                      setActiveTab("Accounts");
+                    }}
+                    type="button"
+                  >
+                    <span className="status-pill tone-neutral">{result.type}</span>
+                    <strong>{result.title}</strong>
+                    <small>{result.detail}</small>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="empty-copy">No matching records found.</p>
+            )}
+          </section>
+        )}
 
         <div className="hero-band">
           <div className="hero-copy">
@@ -430,6 +570,9 @@ export function CrmCommandCenter({
           <section className="accounts-layout">
             <div className="account-list">
               <SectionTitle icon={<Filter size={19} />} title="Account Book" />
+              {filteredAccounts.length === 0 && (
+                <p className="empty-copy">No accounts match the current search and channel filter.</p>
+              )}
               {filteredAccounts.map((account) => (
                 <button
                   className={clsx("account-card", selectedAccount?.id === account.id && "selected")}
@@ -470,14 +613,20 @@ export function CrmCommandCenter({
                     <Info label="Annual value" value={currency(selectedAccount.annualValue)} />
                   </div>
                   <div className="contact-strip">
-                    {selectedAccount.contacts.map((contact) => (
-                      <article key={contact.id}>
-                        <strong>{contact.name}</strong>
-                        <span>{contact.role}</span>
-                        <small>{contact.email}</small>
-                      </article>
-                    ))}
+                    {selectedAccount.contacts.length > 0 ? (
+                      selectedAccount.contacts.map((contact) => (
+                        <article key={contact.id}>
+                          <strong>{contact.name}</strong>
+                          <span>{contact.role}</span>
+                          <small>{contact.email}</small>
+                          <small>{contact.phone}</small>
+                        </article>
+                      ))
+                    ) : (
+                      <p className="empty-copy">No contacts saved for this account yet.</p>
+                    )}
                   </div>
+                  <NewContactForm account={selectedAccount} />
                   <div className="mini-section">
                     <SectionTitle icon={<Handshake size={19} />} title="Open Pursuits" />
                     {selectedAccount.opportunities.map((opportunity) => (
@@ -671,20 +820,39 @@ function NewAccountForm() {
       <SectionTitle icon={<Plus size={19} />} title="New Account" />
       <Field label="Name" name="name" />
       <Select label="Channel" name="channel" options={["Retail", "Food service"]} />
-      <Field label="Segment" name="segment" defaultValue="Regional grocery" />
+      <Field label="Segment" name="segment" />
       <Select label="Tier" name="tier" options={["Strategic", "Enterprise", "Growth"]} />
-      <Field label="Region" name="region" defaultValue="Central" />
-      <Field label="Owner" name="owner" defaultValue="Maya Singh" />
-      <Field label="Annual value" name="annualValue" type="number" defaultValue={750000} />
-      <Field label="Margin" name="margin" type="number" defaultValue={22} />
-      <Field label="Risk score" name="riskScore" type="number" defaultValue={15} />
-      <Field label="Status" name="status" defaultValue="New" />
-      <Field label="Certifications" name="certifications" defaultValue="SQF" />
-      <Field label="Terms" name="terms" defaultValue="Net 30" />
-      <Field label="Next review" name="nextReview" type="date" defaultValue="2026-07-15" />
+      <Field label="Region" name="region" />
+      <Field label="Owner" name="owner" />
+      <Field label="Annual value" name="annualValue" type="number" />
+      <Field label="Margin" name="margin" type="number" />
+      <Field label="Risk score" name="riskScore" type="number" />
+      <Field label="Status" name="status" />
+      <Field label="Certifications" name="certifications" />
+      <Field label="Terms" name="terms" />
+      <Field label="Next review" name="nextReview" type="date" />
       <button className="primary-button" type="submit">
         <Plus size={16} />
         Add account
+      </button>
+    </form>
+  );
+}
+
+function NewContactForm({ account }: { account: Account }) {
+  return (
+    <form action={createContact} className="inline-create-panel">
+      <input name="accountId" type="hidden" value={account.id} />
+      <SectionTitle icon={<Plus size={19} />} title="Add Contact" />
+      <div className="inline-fields">
+        <Field label="Name" name="name" />
+        <Field label="Role" name="role" />
+        <Field label="Email" name="email" type="email" />
+        <Field label="Phone" name="phone" type="tel" />
+      </div>
+      <button className="primary-button" type="submit">
+        <Plus size={16} />
+        Add contact
       </button>
     </form>
   );
@@ -694,7 +862,7 @@ function NewOpportunityForm({ accounts }: { accounts: Account[] }) {
   return (
     <form action={createOpportunity} className="create-panel pipeline-create">
       <SectionTitle icon={<Plus size={19} />} title="New Pursuit" />
-      <Field label="Name" name="name" defaultValue="New menu platform rollout" />
+      <Field label="Name" name="name" />
       <label className="field">
         <span>Account</span>
         <select name="accountId">
@@ -707,10 +875,10 @@ function NewOpportunityForm({ accounts }: { accounts: Account[] }) {
       </label>
       <Select label="Stage" name="stage" options={stages} />
       <Select label="Priority" name="priority" options={["Critical", "High", "Medium", "Low"]} />
-      <Field label="Estimated value" name="estimatedValue" type="number" defaultValue={450000} />
-      <Field label="Confidence" name="confidence" type="number" defaultValue={55} />
-      <Field label="Close date" name="closeDate" type="date" defaultValue="2026-08-15" />
-      <Field label="Product line" name="productLine" defaultValue="Ready-to-heat meals" />
+      <Field label="Estimated value" name="estimatedValue" type="number" />
+      <Field label="Confidence" name="confidence" type="number" />
+      <Field label="Close date" name="closeDate" type="date" />
+      <Field label="Product line" name="productLine" />
       <button className="primary-button" type="submit">
         <Plus size={16} />
         Add pursuit
@@ -723,7 +891,7 @@ function NewTaskForm({ accounts }: { accounts: Account[] }) {
   return (
     <form action={createTask} className="create-panel">
       <SectionTitle icon={<Plus size={19} />} title="New Action" />
-      <Field label="Task" name="title" defaultValue="Confirm promotional volume forecast" />
+      <Field label="Task" name="title" />
       <label className="field">
         <span>Account</span>
         <select name="accountId">
@@ -736,7 +904,7 @@ function NewTaskForm({ accounts }: { accounts: Account[] }) {
         </select>
       </label>
       <Select label="Priority" name="priority" options={["Critical", "High", "Medium", "Low"]} />
-      <Field label="Due date" name="dueAt" type="date" defaultValue="2026-06-27" />
+      <Field label="Due date" name="dueAt" type="date" />
       <button className="primary-button" type="submit">
         <Plus size={16} />
         Add action
